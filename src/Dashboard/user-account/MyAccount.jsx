@@ -18,6 +18,7 @@ const MyAccount = () => {
     data: userData,
     loading,
     error,
+    setData: setUserData,
   } = useGetProfile(`${BASE_URL}/users/profile/me`);
   // console.log(userData, " :userData");
 
@@ -94,7 +95,9 @@ const MyAccount = () => {
                 </button>
               </div>
               {tab === "bookings" && <MyBookings />}
-              {tab === "settings" && <Profile user={userData} />}
+              {tab === "settings" && (
+                <Profile user={userData} onProfileUpdated={setUserData} />
+              )}
             </div>
           </div>
         )}

@@ -17,6 +17,9 @@ const uploadImageToCloudinary = async (file) => {
   );
 
   const data = await res.json();
+  if (data?.secure_url) {
+    data.url = data.secure_url;
+  }
   return data;
 };
 

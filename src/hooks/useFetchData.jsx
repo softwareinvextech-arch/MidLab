@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { token } from "../config.js";
-
 const useFetchData = (url) => {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -10,8 +8,12 @@ const useFetchData = (url) => {
     const fetchData = async () => {
       setLoading(true);
       try {
+        const authToken = localStorage.getItem("token");
+        const headers = authToken
+          ? { Authorization: `Bearer ${authToken}` }
+          : {};
         const res = await fetch(url, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers,
         });
         const result = await res.json();
 
@@ -27,7 +29,7 @@ const useFetchData = (url) => {
     };
     fetchData();
   }, [url]);
-  return { data, loading, error };
+  return { data, loading, error, setData };
 };
 
 export default useFetchData;

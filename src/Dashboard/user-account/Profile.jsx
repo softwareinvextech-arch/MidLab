@@ -1,13 +1,16 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 
 import { useNavigate } from "react-router-dom";
 import uploadImageToCloudinary from "../../utils/uploadCloudinary.js";
-import { BASE_URL, token } from "../../config.js";
+import { BASE_URL } from "../../config.js";
+import { authContext } from "../../context/AuthContext.jsx";
 import { toast } from "react-toastify";
 import HashLoader from "react-spinners/HashLoader";
-const Profile = ({ user }) => {
+const Profile = ({ user, onProfileUpdated }) => {
   const [selectedFile, setSelectedFile] = useState(null);
   const [loading, setLoading] = useState(false);
+  const { token: authToken, role, dispatch } = useContext(authContext);
+  const activeToken = authToken || localStorage.getItem("token");
 
   // Inside Profile component
   const [formData, setFormData] = useState({
@@ -25,6 +28,7 @@ const Profile = ({ user }) => {
     setFormData({
       name: user.name,
       email: user.email,
+      password: "",
       photo: user.photo,
       gender: user.gender,
       bloodType: user.bloodType,
@@ -36,13 +40,24 @@ const Profile = ({ user }) => {
   };
   const handleFileInputChange = async (event) => {
     const file = event.target.files[0];
-    const data = await uploadImageToCloudinary(file);
+    if (!file) return;
 
-    setSelectedFile(data.url);
-    setFormData((prevFormData) => ({
-      ...prevFormData,
-      photo: data.url || prevFormData.photo,
-    }));
+    try {
+      const data = await uploadImageToCloudinary(file);
+      const imageUrl = data?.secure_url || data?.url;
+
+      if (!imageUrl) {
+        throw new Error("Image upload failed");
+      }
+
+      setSelectedFile(file);
+      setFormData((prevFormData) => ({
+        ...prevFormData,
+        photo: imageUrl,
+      }));
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
   const submitHandler = async (event) => {
     // console.log(formData);
@@ -50,21 +65,40 @@ const Profile = ({ user }) => {
     setLoading(true);
 
     try {
-      const res = await fetch(`${BASE_URL}/users/${user._id}`, {
+      const payload = { ...formData };
+      if (!payload.password) {
+        delete payload.password;
+      }
+
+      const res = await fetch(`${BASE_URL}/users/profile/me`, {
         method: "put",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${activeToken}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
-      const { message } = await res.json();
+      const result = await res.json();
       if (!res.ok) {
-        throw new Error(message);
+        throw new Error(result.message);
       }
 
       setLoading(false);
-      toast.success(message);
+      toast.success(result.message || "Profile updated");
+
+      if (result.data) {
+        dispatch({
+          type: "LOGIN_SUCCESS",
+          payload: {
+            user: result.data,
+            token: activeToken,
+            role: result.data.role || role,
+          },
+        });
+        if (typeof onProfileUpdated === "function") {
+          onProfileUpdated(result.data);
+        }
+      }
       navigate("/users/profile/me");
     } catch (err) {
       toast.error(err.message);
